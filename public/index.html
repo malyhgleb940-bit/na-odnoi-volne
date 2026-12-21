@@ -10,165 +10,120 @@
 </head>
 <body>
   <main class="wrap">
-
     <header>
       <div class="logo">✦</div>
       <div class="brand">НА ОДНОЙ ВОЛНЕ</div>
     </header>
 
-    <!-- Главная страница -->
     <section id="home" class="panel hero">
       <div class="eyebrow">ТЕСТ ДЛЯ ДВОИХ</div>
-
-      <h1>
-        Насколько вы<br>
-        <em>на одной волне?</em>
-      </h1>
-
+      <h1>Насколько вы<br><em>на одной волне?</em></h1>
       <p>
         30 вопросов о привычках, общении и любимых занятиях.
         Каждый отвечает отдельно, а затем сравниваются ваши ответы.
       </p>
-
       <div class="chips">
         <span>30 вопросов</span>
         <span>6 категорий</span>
         <span>≈ 5 минут</span>
       </div>
-
       <button id="create">
-        Создать общую ссылку <span>→</span>
+        Создать общую комнату <span>→</span>
       </button>
-
       <small>
         Развлекательное сравнение ответов, а не научная оценка отношений.
-        Ответы второго участника будут доступны создателю комнаты для сравнения.
       </small>
     </section>
 
-    <!-- Создание комнаты -->
     <section id="created" class="panel hidden">
       <div class="eyebrow">КОМНАТА СОЗДАНА</div>
-
       <h2>Отправь приглашение</h2>
-
       <p>
-        Скопируй ссылку участника и отправь её второму человеку.
-        Ссылку с результатами сохрани только у себя.
+        Отправь ссылку второму участнику. Ты тоже можешь пройти тест,
+        чтобы сравнить ваши ответы.
       </p>
 
       <label>Ссылка для второго участника</label>
-
       <div class="copyrow">
         <input id="invite" readonly>
-        <button class="smallbtn" data-copy="invite">
-          Копировать
-        </button>
+        <button class="smallbtn" data-copy="invite">Копировать</button>
       </div>
 
       <label>Твоя личная ссылка с результатами</label>
-
       <div class="copyrow">
         <input id="owner" readonly>
-        <button class="smallbtn" data-copy="owner">
-          Копировать
-        </button>
+        <button class="smallbtn" data-copy="owner">Копировать</button>
       </div>
 
       <p class="note">
-        Не пересылай личную ссылку с результатами.
-        Она даёт доступ к ответам обоих участников.
+        Личную ссылку с результатами не пересылай другим людям.
       </p>
 
+      <button id="startMyTest">
+        Пройти тест самому →
+      </button>
+
       <button id="openOwner" class="secondary">
-        Открыть мою комнату
+        Открыть результаты комнаты
       </button>
     </section>
 
-    <!-- Вопросы -->
     <section id="quiz" class="panel hidden">
-      <div class="eyebrow" id="who">ТВОИ ОТВЕТЫ</div>
-
-      <div class="progress">
-        <div id="bar"></div>
-      </div>
-
+      <div class="eyebrow">ТВОИ ОТВЕТЫ</div>
+      <div class="progress"><div id="bar"></div></div>
       <div class="qmeta" id="qmeta"></div>
-
       <h2 id="question"></h2>
-
       <div id="options" class="options"></div>
-
       <div class="nav">
         <button id="prev" class="secondary">Назад</button>
         <button id="next">Далее →</button>
       </div>
-
       <p class="note">
-        Ответы сохраняются после нажатия «Отправить».
-        Не указывай личные или чувствительные сведения.
+        Выбирай ответы, которые действительно тебе подходят.
       </p>
     </section>
 
-    <!-- Имя участника -->
     <section id="nameStep" class="panel hidden">
       <div class="eyebrow">ПОСЛЕДНИЙ ШАГ</div>
-
       <h2>Как тебя подписать?</h2>
-
       <input
         id="participantName"
         maxlength="40"
         placeholder="Имя или псевдоним"
       >
-
       <p class="note">
-        Имя увидит создатель комнаты вместе с ответами.
+        Второй участник и создатель комнаты увидят ответы
+        в итоговом сравнении.
       </p>
-
-      <button id="submitAnswers">
-        Отправить ответы
-      </button>
+      <button id="submitAnswers">Отправить ответы</button>
     </section>
 
-    <!-- Ожидание -->
     <section id="waiting" class="panel hidden">
       <div class="bigicon">♡</div>
-
-      <h2>Ответы отправлены</h2>
-
+      <h2>Ответы отправлены!</h2>
       <p>
-        Спасибо! Результат появится у создателя комнаты,
-        когда оба участника закончат тест.
+        Теперь дождись второго участника.
+        Когда оба закончат тест, создатель комнаты сможет увидеть результат.
       </p>
     </section>
 
-    <!-- Результаты -->
     <section id="result" class="panel hidden">
       <div class="eyebrow">ВАШИ РЕЗУЛЬТАТЫ</div>
-
       <h1 id="resultTitle">Вы на одной волне?</h1>
-
       <div class="score" id="overall">—%</div>
-
       <p class="sub" id="names"></p>
-
       <div id="bars"></div>
-
-      <h2>Где ответы совпали?</h2>
-
+      <h2>Сравнение ответов</h2>
       <div id="compare"></div>
-
       <p class="note">
-        Проценты показывают только совпадение выбранных вариантов.
-        Они не измеряют чувства, качество общения или будущее отношений.
+        Процент показывает совпадение выбранных вариантов,
+        а не измеряет качество отношений или дружбы.
       </p>
     </section>
 
     <footer>
       Создано для интересного разговора <span>♡</span>
     </footer>
-
   </main>
 
   <script src="/app.js"></script>
