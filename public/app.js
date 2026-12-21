@@ -1,13 +1,227 @@
-const $=id=>document.getElementById(id);
-let questions=[],answers=Array(30).fill(null),index=0,room="",role="",ownerToken="";
-const show=id=>$(id).classList.remove("hidden"),hide=id=>$(id).classList.add("hidden");
-async function api(url,opts={}){const r=await fetch(url,{headers:{"Content-Type":"application/json",...(opts.headers||{})},...opts});const d=await r.json();if(!r.ok)throw Error(d.error||"Ошибка");return d}
-$("create").onclick=async()=>{try{const d=await api("/api/rooms",{method:"POST",body:"{}"});room=d.roomCode;ownerToken=d.ownerToken;const ownerUrl=location.origin+"/?owner="+ownerToken+"&room="+room;$("created").innerHTML=`<div>Код для второго участника</div><div class="code">${room}</div><div>Ссылка для него: <a href="${location.origin}/?join=${room}">${location.origin}/?join=${room}</a></div><p>Сохрани ссылку создателя, чтобы открыть результаты:</p><button class="secondary" id="copyOwner">Копировать ссылку создателя</button>`;show("created");$("copyOwner").onclick=()=>navigator.clipboard.writeText(ownerUrl);history.replaceState(null,"", "/?owner="+ownerToken+"&room="+room);show("owner");hide("home");$("ownerInfo").innerHTML=`<div class="code">${room}</div><p>Код можно отправить второму участнику. Не публикуй ссылку создателя.</p>`;}catch(e){alert(e.message)}};
-$("join").onclick=()=>startJoin($("roomCode").value.trim().toUpperCase());
-async function startJoin(code){if(!/^[A-HJ-NP-Z2-9]{6}$/.test(code)){alert("Введи шестизначный код комнаты.");return}try{await api(`/api/rooms/${code}`);room=code;role="guest";await loadQuestions();}catch(e){alert(e.message)}}
-async function loadQuestions(){questions=await (await fetch("/questions.json")).json();answers=Array(questions.length).fill(null);index=0;hide("home");hide("owner");show("quiz");$("roleLabel").textContent=role==="creator"?"Создатель комнаты":"Участник";render()}
-function render(){const q=questions[index];$("counter").textContent=`${index+1} / ${questions.length}`;$("bar").style.width=((index+1)/questions.length*100)+"%";$("category").textContent=q.category;$("question").textContent=q.text;$("options").innerHTML=q.options.map((o,i)=>`<label class="option ${answers[index]===i?"selected":""}"><input type="radio" name="answer" value="${i}" ${answers[index]===i?"checked":""}><span>${o}</span></label>`).join("");document.querySelectorAll('input[name="answer"]').forEach(el=>el.onchange=()=>{answers[index]=Number(el.value);render()});$("prev").disabled=index===0;$("next").classList.toggle("hidden",index===questions.length-1);$("submit").classList.toggle("hidden",index!==questions.length-1);$("next").disabled=answers[index]===null;$("quizError").textContent=""}
-$("prev").onclick=()=>{if(index>0){index--;render()}};$("next").onclick=()=>{if(answers[index]===null)return;index++;render()};
-$("submit").onclick=async()=>{if(answers.some(v=>v===null)){const i=answers.findIndex(v=>v===null);index=i;render();$("quizError").textContent="Ответь на каждый вопрос.";return}if(!$("consent").checked){$("quizError").textContent="Подтверди согласие на сохранение и сравнение ответов.";return}try{const d=await api(`/api/rooms/${room}/submit`,{method:"POST",body:JSON.stringify({role,answers,consent:true})});hide("quiz");show("waiting");$("waitingText").textContent=role==="creator"?"Твои ответы сохранены. Сохрани ссылку создателя и проверь результат, когда второй участник закончит.":"Твои ответы сохранены. Создатель комнаты сможет увидеть общий результат после завершения обеих анкет.";}catch(e){$("quizError").textContent=e.message}};
-$("checkResult").onclick=async()=>{try{const d=await api(`/api/rooms/${room}/result`,{headers:{"x-owner-token":ownerToken}});$("ownerStatus").textContent="Оба участника завершили тест.";let html=`<h2>Ваш результат</h2><div class="score">${d.overall}%</div><p style="text-align:center">Совпадение ответов по выбранной шкале</p><div class="meter"><span style="width:${d.overall}%"></span></div>`;for(const c of d.byCategory)html+=`<div class="metric"><div class="metrichead"><b>${c.category}</b><b>${c.score}%</b></div><div class="meter"><span style="width:${c.score}%"></span></div></div>`;html+=`<div class="details">Совпали ответы на ${d.sameCount} из ${d.questions.length} вопросов. Результат — игровое сравнение предпочтений, а не научная оценка отношений.<hr>`+d.questions.map((q,i)=>`<p><b>${i+1}. ${q.category}</b><br>${q.question}<br>${q.same?"♡ Ответы совпали":"Ответы различаются"}</p>`).join("")+"</div>";$("results").innerHTML=html;show("results");}catch(e){$("ownerStatus").textContent=e.message}};
-(async()=>{const p=new URLSearchParams(location.search);if(p.get("join")){ $("roomCode").value=p.get("join");startJoin(p.get("join"));}if(p.get("owner")&&p.get("room")){ownerToken=p.get("owner");room=p.get("room");hide("home");show("owner");$("ownerInfo").innerHTML=`<div class="code">${room}</div><p>Ссылка создателя сохранена в адресной строке. Не пересылай её другим.</p>`;try{await api(`/api/rooms/${room}`)}catch(e){$("ownerStatus").textContent=e.message}}})();
+
+const $ = s => document.querySelector(s);
+
+const sections = ['#home', '#created', '#quiz', '#nameStep', '#waiting', '#result'];
+
+function show(id) {
+  sections.forEach(s => $(s).classList.toggle('hidden', s !== id));
+}
+
+let questions = [];
+let roomId = '';
+let ownerKey = '';
+let answers = [];
+let step = 0;
+
+const params = new URLSearchParams(location.search);
+const roomParam = params.get('room');
+
+async function loadQuestions() {
+  const r = await fetch('/api/questions');
+  const d = await r.json();
+  questions = d.questions;
+}
+
+$('#create').onclick = async () => {
+  try {
+    await loadQuestions();
+
+    const r = await fetch('/api/rooms', { method: 'POST' });
+    const d = await r.json();
+
+    if (!r.ok) throw new Error(d.error || 'Не удалось создать комнату');
+
+    roomId = d.id;
+    ownerKey = d.owner;
+
+    $('#invite').value = `${location.origin}/?room=${roomId}`;
+    $('#owner').value = `${location.origin}/?owner=${roomId}&key=${ownerKey}`;
+
+    $('#openOwner').onclick = () => {
+      location.href = $('#owner').value;
+    };
+
+    show('#created');
+  } catch (e) {
+    alert(e.message);
+  }
+};
+
+document.querySelectorAll('[data-copy]').forEach(button => {
+  button.onclick = async () => {
+    const input = $('#' + button.dataset.copy);
+
+    try {
+      await navigator.clipboard.writeText(input.value);
+    } catch {
+      input.select();
+      document.execCommand('copy');
+    }
+
+    button.textContent = 'Скопировано';
+  };
+});
+
+function renderQuestion() {
+  const q = questions[step];
+
+  $('#who').textContent = 'ТВОИ ОТВЕТЫ';
+  $('#qmeta').textContent = `ВОПРОС ${step + 1} ИЗ ${questions.length}`;
+  $('#question').textContent = q.q;
+  $('#bar').style.width = `${(step + 1) / questions.length * 100}%`;
+
+  $('#options').innerHTML = q.opts.map((option, i) => `
+    <label class="option">
+      <input type="radio" name="answer" value="${i}"
+        ${answers[step] === i ? 'checked' : ''}>
+      <span>${option}</span>
+    </label>
+  `).join('');
+
+  $('#prev').style.visibility = step === 0 ? 'hidden' : 'visible';
+  $('#next').textContent = step === questions.length - 1
+    ? 'Продолжить →'
+    : 'Далее →';
+}
+
+function begin(id) {
+  roomId = id;
+  answers = Array(30).fill(null);
+  step = 0;
+  show('#quiz');
+  renderQuestion();
+}
+
+$('#next').onclick = () => {
+  const chosen = document.querySelector('input[name="answer"]:checked');
+
+  if (!chosen) {
+    alert('Выбери один вариант, пожалуйста.');
+    return;
+  }
+
+  answers[step] = Number(chosen.value);
+
+  if (step < questions.length - 1) {
+    step++;
+    renderQuestion();
+  } else {
+    show('#nameStep');
+  }
+};
+
+$('#prev').onclick = () => {
+  if (step > 0) {
+    step--;
+    renderQuestion();
+  }
+};
+
+$('#submitAnswers').onclick = async () => {
+  const name = $('#participantName').value.trim();
+
+  if (!name) {
+    alert('Введи имя или псевдоним.');
+    return;
+  }
+
+  try {
+    const r = await fetch(`/api/rooms/${roomId}/answer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, answers })
+    });
+
+    const d = await r.json();
+
+    if (!r.ok) throw new Error(d.error || 'Не удалось отправить ответы');
+
+    show('#waiting');
+  } catch (e) {
+    alert(e.message);
+  }
+};
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[c]));
+}
+
+async function showResult(id, key) {
+  const r = await fetch(
+    `/api/rooms/${id}/result?owner=${encodeURIComponent(key)}`
+  );
+
+  const d = await r.json();
+
+  if (!r.ok) {
+    alert(d.error || 'Не удалось открыть результат');
+    return;
+  }
+
+  if (!d.complete) {
+    show('#result');
+    $('#result').innerHTML = `
+      <div class="eyebrow">КОМНАТА ОЖИДАЕТ</div>
+      <h2>Пока ответил только один участник</h2>
+      <p>Когда второй человек закончит анкету, обнови эту страницу.</p>
+      <button onclick="location.reload()">Проверить снова</button>
+    `;
+    return;
+  }
+
+  show('#result');
+
+  $('#names').textContent = d.names.join(' + ');
+  $('#overall').textContent = d.overall + '%';
+
+  $('#resultTitle').textContent =
+    d.overall >= 80
+      ? 'Вы во многом совпадаете'
+      : d.overall >= 50
+        ? 'Есть общие точки и различия'
+        : 'У вас много поводов узнать друг друга';
+
+  $('#bars').innerHTML = d.details.map(x => `
+    <div class="metric">
+      <div class="metrichead">
+        <span>${escapeHtml(x.name)}</span>
+        <b>${x.score}%</b>
+      </div>
+      <div class="track">
+        <div style="width:${x.score}%"></div>
+      </div>
+    </div>
+  `).join('');
+
+  $('#compare').innerHTML = d.matches.map(x => `
+    <div class="compareitem">
+      <strong>
+        ${escapeHtml(x.question)}
+        <span class="${x.same ? 'match' : 'diff'}">
+          ${x.same ? 'Совпало' : 'Различается'}
+        </span>
+      </strong>
+      <p>${escapeHtml(d.names[0])}: ${escapeHtml(x.first)}</p>
+      <p>${escapeHtml(d.names[1])}: ${escapeHtml(x.second)}</p>
+    </div>
+  `).join('');
+}
+
+(async () => {
+  try {
+    if (roomParam) {
+      await loadQuestions();
+      begin(roomParam);
+    } else if (params.has('owner') && params.has('key')) {
+      await showResult(params.get('owner'), params.get('key'));
+    }
+  } catch (e) {
+    alert('Не удалось загрузить сайт. Попробуй обновить страницу.');
+  }
+})();
