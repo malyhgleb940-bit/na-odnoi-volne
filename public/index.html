@@ -1,8 +1,176 @@
+
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fff5f7"><title>На одной волне ♡</title><link rel="stylesheet" href="/style.css"></head>
-<body><main class="wrap"><header><div class="brand">♡ НА ОДНОЙ ВОЛНЕ ♡</div><div class="spark">✦</div><h1>Насколько мы<br><em>на одной волне?</em></h1><p class="lead">30 вопросов о привычках, общении и взглядах. Два человека отвечают отдельно — затем можно сравнить ответы.</p></header>
-<section id="home" class="panel"><h2>Создать комнату</h2><p>Создай комнату и получи код для второго участника. Имена не нужны.</p><button id="create" class="primary">Создать тест ♡</button><div id="created" class="hidden resultbox"></div><hr><h2>У меня есть код</h2><label class="fieldlabel" for="roomCode">Код комнаты</label><input id="roomCode" maxlength="6" placeholder="Например, AB12CD" autocomplete="off"><button id="join" class="secondary">Присоединиться</button><p class="fineprint">Ответы обоих участников сохраняются в комнате. Создатель увидит общий результат и ответы после завершения обоих тестов. Не вводи личные или чувствительные сведения.</p></section>
-<section id="quiz" class="panel hidden"><div class="quizhead"><span id="roleLabel"></span><span id="counter"></span></div><div class="track"><div id="bar"></div></div><div class="category" id="category"></div><h2 id="question"></h2><div id="options" class="options"></div><div class="nav"><button id="prev" class="secondary">Назад</button><button id="next" class="primary" disabled>Далее →</button></div><p id="quizError" class="error"></p><label class="consent"><input type="checkbox" id="consent"><span>Я понимаю, что мои ответы будут сохранены и доступны создателю комнаты для сравнения с ответами второго участника.</span></label><button id="submit" class="primary hidden">Отправить ответы</button></section>
-<section id="waiting" class="panel hidden"><div class="bigheart">♡</div><h2>Ответы приняты</h2><p id="waitingText">Теперь дождёмся второго участника. Общий результат появится у создателя комнаты после завершения обеих анкет.</p></section>
-<section id="owner" class="panel hidden"><h2>Комната создана</h2><p>Передай этот код второму участнику. Сохрани ссылку создателя — она нужна, чтобы открыть результаты.</p><div id="ownerInfo"></div><button id="checkResult" class="primary">Проверить результаты</button><p id="ownerStatus" class="fineprint"></p><div id="results" class="hidden"></div></section>
-<footer>Небольшая игра для интересного разговора ♡</footer></main><script src="/app.js"></script></body></html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff8f6">
+  <title>На одной волне</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="wrap">
+
+    <header>
+      <div class="logo">✦</div>
+      <div class="brand">НА ОДНОЙ ВОЛНЕ</div>
+    </header>
+
+    <!-- Главная страница -->
+    <section id="home" class="panel hero">
+      <div class="eyebrow">ТЕСТ ДЛЯ ДВОИХ</div>
+
+      <h1>
+        Насколько вы<br>
+        <em>на одной волне?</em>
+      </h1>
+
+      <p>
+        30 вопросов о привычках, общении и любимых занятиях.
+        Каждый отвечает отдельно, а затем сравниваются ваши ответы.
+      </p>
+
+      <div class="chips">
+        <span>30 вопросов</span>
+        <span>6 категорий</span>
+        <span>≈ 5 минут</span>
+      </div>
+
+      <button id="create">
+        Создать общую ссылку <span>→</span>
+      </button>
+
+      <small>
+        Развлекательное сравнение ответов, а не научная оценка отношений.
+        Ответы второго участника будут доступны создателю комнаты для сравнения.
+      </small>
+    </section>
+
+    <!-- Создание комнаты -->
+    <section id="created" class="panel hidden">
+      <div class="eyebrow">КОМНАТА СОЗДАНА</div>
+
+      <h2>Отправь приглашение</h2>
+
+      <p>
+        Скопируй ссылку участника и отправь её второму человеку.
+        Ссылку с результатами сохрани только у себя.
+      </p>
+
+      <label>Ссылка для второго участника</label>
+
+      <div class="copyrow">
+        <input id="invite" readonly>
+        <button class="smallbtn" data-copy="invite">
+          Копировать
+        </button>
+      </div>
+
+      <label>Твоя личная ссылка с результатами</label>
+
+      <div class="copyrow">
+        <input id="owner" readonly>
+        <button class="smallbtn" data-copy="owner">
+          Копировать
+        </button>
+      </div>
+
+      <p class="note">
+        Не пересылай личную ссылку с результатами.
+        Она даёт доступ к ответам обоих участников.
+      </p>
+
+      <button id="openOwner" class="secondary">
+        Открыть мою комнату
+      </button>
+    </section>
+
+    <!-- Вопросы -->
+    <section id="quiz" class="panel hidden">
+      <div class="eyebrow" id="who">ТВОИ ОТВЕТЫ</div>
+
+      <div class="progress">
+        <div id="bar"></div>
+      </div>
+
+      <div class="qmeta" id="qmeta"></div>
+
+      <h2 id="question"></h2>
+
+      <div id="options" class="options"></div>
+
+      <div class="nav">
+        <button id="prev" class="secondary">Назад</button>
+        <button id="next">Далее →</button>
+      </div>
+
+      <p class="note">
+        Ответы сохраняются после нажатия «Отправить».
+        Не указывай личные или чувствительные сведения.
+      </p>
+    </section>
+
+    <!-- Имя участника -->
+    <section id="nameStep" class="panel hidden">
+      <div class="eyebrow">ПОСЛЕДНИЙ ШАГ</div>
+
+      <h2>Как тебя подписать?</h2>
+
+      <input
+        id="participantName"
+        maxlength="40"
+        placeholder="Имя или псевдоним"
+      >
+
+      <p class="note">
+        Имя увидит создатель комнаты вместе с ответами.
+      </p>
+
+      <button id="submitAnswers">
+        Отправить ответы
+      </button>
+    </section>
+
+    <!-- Ожидание -->
+    <section id="waiting" class="panel hidden">
+      <div class="bigicon">♡</div>
+
+      <h2>Ответы отправлены</h2>
+
+      <p>
+        Спасибо! Результат появится у создателя комнаты,
+        когда оба участника закончат тест.
+      </p>
+    </section>
+
+    <!-- Результаты -->
+    <section id="result" class="panel hidden">
+      <div class="eyebrow">ВАШИ РЕЗУЛЬТАТЫ</div>
+
+      <h1 id="resultTitle">Вы на одной волне?</h1>
+
+      <div class="score" id="overall">—%</div>
+
+      <p class="sub" id="names"></p>
+
+      <div id="bars"></div>
+
+      <h2>Где ответы совпали?</h2>
+
+      <div id="compare"></div>
+
+      <p class="note">
+        Проценты показывают только совпадение выбранных вариантов.
+        Они не измеряют чувства, качество общения или будущее отношений.
+      </p>
+    </section>
+
+    <footer>
+      Создано для интересного разговора <span>♡</span>
+    </footer>
+
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
