@@ -1,64 +1,158 @@
-const express = require("express");
-const crypto = require("crypto");
-const path = require("path");
+
+const express = require('express');
+const crypto = require('crypto');
+const path = require('path');
 
 const app = express();
-app.use(express.json({limit:"30kb"}));
-app.use(express.static(path.join(__dirname,"public")));
+const PORT = process.env.PORT || 3000;
+
+app.use(express.json({ limit: '100kb' }));
+app.use(express.static(path.join(__dirname, 'public')));
 
 const rooms = new Map();
-const questions = require("./public/questions.json");
 
-function code(length=6) {
-  const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  return Array.from(crypto.randomBytes(length), b => chars[b % chars.length]).join("");
-}
-function token() { return crypto.randomBytes(24).toString("hex"); }
+const questions = [
+  { category: 'Общение', q: 'Как тебе удобнее общаться?', opts: ['Переписываться', 'Созваниваться', 'Встречаться лично', 'По-разному'] },
+  { category: 'Общение', q: 'Как быстро ты обычно отвечаешь на сообщения?', opts: ['Сразу', 'Когда появляется время', 'Могу забыть', 'Зависит от человека'] },
+  { category: 'Общение', q: 'Что важнее в разговоре?', opts: ['Юмор', 'Искренность', 'Общие интересы', 'Умение слушать'] },
+  { category: 'Общение', q: 'Любишь долгие разговоры?', opts: ['Очень', 'Иногда', 'Предпочитаю короткие', 'Зависит от темы'] },
+  { category: 'Общение', q: 'Как относишься к неожиданным сообщениям?', opts: ['Обожаю', 'Нормально', 'Предпочитаю заранее', 'Зависит от настроения'] },
 
-app.post("/api/rooms", (req,res) => {
-  let roomCode;
-  do { roomCode=code(); } while (rooms.has(roomCode));
-  const ownerToken=token();
-  rooms.set(roomCode,{ownerToken,answers:{creator:null,guest:null},createdAt:Date.now()});
-  res.json({ok:true,roomCode,ownerToken});
-});
+  { category: 'Отдых', q: 'Идеальный выходной — это...', opts: ['Дома с фильмом', 'Прогулка', 'Поездка куда-нибудь', 'Встреча с друзьями'] },
+  { category: 'Отдых', q: 'Какой отдых тебе ближе?', opts: ['Активный', 'Спокойный', 'Творческий', 'Люблю разнообразие'] },
+  { category: 'Отдых', q: 'Что выберешь вечером?', opts: ['Фильм', 'Игру', 'Музыку', 'Прогулку'] },
+  { category: 'Отдых', q: 'Любишь спонтанные планы?', opts: ['Да, очень', 'Скорее да', 'Скорее нет', 'Нет, люблю планировать'] },
+  { category: 'Отдых', q: 'Где приятнее провести время?', opts: ['На природе', 'В городе', 'Дома', 'В новом месте'] },
 
-app.get("/api/rooms/:code", (req,res) => {
-  const room=rooms.get(String(req.params.code).toUpperCase());
-  if(!room) return res.status(404).json({ok:false,error:"Комната не найдена. Проверь код."});
-  res.json({ok:true,creatorDone:!!room.answers.creator,guestDone:!!room.answers.guest});
-});
+  { category: 'Интересы', q: 'Какую музыку чаще слушаешь?', opts: ['Поп', 'Рок', 'Электронную', 'Разную'] },
+  { category: 'Интересы', q: 'Что интереснее смотреть?', opts: ['Комедии', 'Фантастику', 'Детективы', 'Документальное'] },
+  { category: 'Интересы', q: 'Что тебе ближе?', opts: ['Игры', 'Книги', 'Фильмы и сериалы', 'Спорт'] },
+  { category: 'Интересы', q: 'Любишь узнавать новое?', opts: ['Постоянно', 'Иногда', 'Если тема интересная', 'Не особо'] },
+  { category: 'Интересы', q: 'Какую поездку выберешь?', opts: ['Море', 'Горы', 'Большой город', 'Тихое место'] },
 
-app.post("/api/rooms/:code/submit", (req,res) => {
-  const room=rooms.get(String(req.params.code).toUpperCase());
-  if(!room) return res.status(404).json({ok:false,error:"Комната не найдена."});
-  const {role,answers,consent}=req.body||{};
-  if(!["creator","guest"].includes(role)) return res.status(400).json({ok:false,error:"Неверная роль."});
-  if(consent!==true) return res.status(400).json({ok:false,error:"Нужно подтвердить согласие."});
-  if(!Array.isArray(answers)||answers.length!==questions.length||answers.some((v,i)=>!Number.isInteger(v)||v<0||v>3))
-    return res.status(400).json({ok:false,error:"Проверь ответы: нужно ответить на все вопросы."});
-  if(room.answers[role]) return res.status(409).json({ok:false,error:"Ответы для этой роли уже отправлены."});
-  room.answers[role]=answers;
-  res.json({ok:true,bothDone:!!room.answers.creator&&!!room.answers.guest});
-});
+  { category: 'Привычки', q: 'Ты скорее...', opts: ['Жаворонок', 'Сова', 'Что-то среднее', 'Режим постоянно меняется'] },
+  { category: 'Привычки', q: 'Как относишься к порядку?', opts: ['Люблю порядок', 'Творческий беспорядок', 'Как получится', 'Мне всё равно'] },
+  { category: 'Привычки', q: 'Как принимаешь решения?', opts: ['Быстро', 'Долго думаю', 'По ощущениям', 'Советуюсь с другими'] },
+  { category: 'Привычки', q: 'Что чаще выбираешь?', opts: ['План', 'Импровизацию', 'Сочетание обоих', 'Зависит от ситуации'] },
+  { category: 'Привычки', q: 'Как относишься к переменам?', opts: ['Люблю их', 'Иногда интересно', 'Предпочитаю стабильность', 'Зависит от перемен'] },
 
-app.get("/api/rooms/:code/result", (req,res) => {
-  const room=rooms.get(String(req.params.code).toUpperCase());
-  if(!room) return res.status(404).json({ok:false,error:"Комната не найдена."});
-  if(req.get("x-owner-token")!==room.ownerToken) return res.status(403).json({ok:false,error:"Результат доступен только создателю комнаты."});
-  if(!room.answers.creator||!room.answers.guest) return res.status(409).json({ok:false,error:"Оба участника ещё не завершили тест."});
-  const a=room.answers.creator,b=room.answers.guest;
-  const categories=[...new Set(questions.map(q=>q.category))];
-  const byCategory=categories.map(category=>{
-    const ids=questions.map((q,i)=>q.category===category?i:-1).filter(i=>i>=0);
-    const score=Math.round(ids.reduce((sum,i)=>sum+(3-Math.abs(a[i]-b[i]))/3,0)/ids.length*100);
-    return {category,score,count:ids.length};
+  { category: 'Ценности', q: 'Что особенно ценишь в людях?', opts: ['Честность', 'Доброту', 'Чувство юмора', 'Надёжность'] },
+  { category: 'Ценности', q: 'Что важнее в дружбе?', opts: ['Доверие', 'Поддержка', 'Общие интересы', 'Уважение'] },
+  { category: 'Ценности', q: 'Как лучше решать разногласия?', opts: ['Спокойно обсудить', 'Взять паузу', 'Найти компромисс', 'По ситуации'] },
+  { category: 'Ценности', q: 'Что приятнее получить?', opts: ['Внимание', 'Помощь', 'Совместное время', 'Добрые слова'] },
+  { category: 'Ценности', q: 'Как относишься к обещаниям?', opts: ['Важно всегда выполнять', 'Главное стараться', 'Лучше не обещать лишнего', 'Смотря какие обещания'] },
+
+  { category: 'Настроение', q: 'Что помогает поднять настроение?', opts: ['Музыка', 'Общение', 'Прогулка', 'Любимое занятие'] },
+  { category: 'Настроение', q: 'Какой юмор тебе ближе?', opts: ['Добрый', 'Ироничный', 'Абсурдный', 'Любой хороший'] },
+  { category: 'Настроение', q: 'Что выберешь в свободный час?', opts: ['Отдохнуть', 'Узнать что-то новое', 'Поговорить', 'Заняться хобби'] },
+  { category: 'Настроение', q: 'Как относишься к сюрпризам?', opts: ['Обожаю', 'Приятно иногда', 'Не люблю неожиданности', 'Зависит от сюрприза'] },
+  { category: 'Настроение', q: 'Какое настроение тебе ближе сегодня?', opts: ['Спокойное', 'Энергичное', 'Мечтательное', 'Меняется каждую минуту'] }
+];
+
+const makeId = () => crypto.randomBytes(5).toString('hex');
+const validAnswers = a =>
+  Array.isArray(a) &&
+  a.length === questions.length &&
+  a.every(x => Number.isInteger(x) && x >= 0 && x < 4);
+
+app.get('/api/questions', (req, res) => {
+  res.json({
+    questions: questions.map(({ category, q, opts }) => ({ category, q, opts }))
   });
-  const overall=Math.round(byCategory.reduce((s,c)=>s+c.score*c.count,0)/questions.length);
-  const same=questions.map((q,i)=>({question:q.text,category:q.category,same:a[i]===b[i]}));
-  res.json({ok:true,overall,byCategory,sameCount:same.filter(x=>x.same).length,questions:same});
 });
 
-app.get("*",(req,res)=>res.sendFile(path.join(__dirname,"public","index.html")));
-const PORT=process.env.PORT||3000;
-app.listen(PORT,"0.0.0.0",()=>console.log("Compatibility test running on "+PORT));
+app.post('/api/rooms', (req, res) => {
+  let id;
+  do { id = makeId(); } while (rooms.has(id));
+
+  const owner = crypto.randomBytes(24).toString('hex');
+
+  rooms.set(id, {
+    owner,
+    participants: []
+  });
+
+  res.json({ id, owner });
+});
+
+app.post('/api/rooms/:id/answer', (req, res) => {
+  const room = rooms.get(req.params.id);
+
+  if (!room) {
+    return res.status(404).json({ error: 'Комната не найдена или уже недоступна.' });
+  }
+
+  const { name, answers } = req.body || {};
+
+  if (typeof name !== 'string' || !name.trim() || name.length > 40) {
+    return res.status(400).json({ error: 'Проверь имя участника.' });
+  }
+
+  if (!validAnswers(answers)) {
+    return res.status(400).json({ error: 'Проверь ответы на вопросы.' });
+  }
+
+  if (room.participants.length >= 2) {
+    return res.status(409).json({ error: 'В этой комнате уже два участника.' });
+  }
+
+  room.participants.push({
+    name: name.trim(),
+    answers
+  });
+
+  res.json({ success: true });
+});
+
+app.get('/api/rooms/:id/result', (req, res) => {
+  const room = rooms.get(req.params.id);
+
+  if (!room || req.query.owner !== room.owner) {
+    return res.status(404).json({ error: 'Комната не найдена.' });
+  }
+
+  if (room.participants.length < 2) {
+    return res.json({ complete: false });
+  }
+
+  const [first, second] = room.participants;
+  const matches = questions.map((q, i) => ({
+    question: q.q,
+    category: q.category,
+    first: q.opts[first.answers[i]],
+    second: q.opts[second.answers[i]],
+    same: first.answers[i] === second.answers[i]
+  }));
+
+  const overall = Math.round(
+    matches.filter(x => x.same).length / questions.length * 100
+  );
+
+  const categories = [...new Set(questions.map(q => q.category))];
+
+  const details = categories.map(name => {
+    const group = matches.filter(x => x.category === name);
+    return {
+      name,
+      score: Math.round(
+        group.filter(x => x.same).length / group.length * 100
+      )
+    };
+  });
+
+  res.json({
+    complete: true,
+    names: [first.name, second.name],
+    overall,
+    details,
+    matches
+  });
+});
+
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.listen(PORT, () => {
+  console.log(`Server started on port ${PORT}`);
+});
