@@ -1,10 +1,14 @@
 
+
 const $ = s => document.querySelector(s);
 
 const sections = ['#home', '#created', '#quiz', '#nameStep', '#waiting', '#result'];
 
 function show(id) {
-  sections.forEach(s => $(s).classList.toggle('hidden', s !== id));
+  sections.forEach(s => {
+    const el = $(s);
+    if (el) el.classList.toggle('hidden', s !== id);
+  });
 }
 
 let questions = [];
@@ -19,6 +23,7 @@ const roomParam = params.get('room');
 async function loadQuestions() {
   const r = await fetch('/api/questions');
   const d = await r.json();
+  if (!r.ok) throw new Error(d.error || 'Не удалось загрузить вопросы');
   questions = d.questions;
 }
 
@@ -37,6 +42,8 @@ $('#create').onclick = async () => {
     $('#invite').value = `${location.origin}/?room=${roomId}`;
     $('#owner').value = `${location.origin}/?owner=${roomId}&key=${ownerKey}`;
 
+    $('#startMyTest').onclick = () => begin(roomId);
+
     $('#openOwner').onclick = () => {
       location.href = $('#owner').value;
     };
@@ -50,22 +57,27 @@ $('#create').onclick = async () => {
 document.querySelectorAll('[data-copy]').forEach(button => {
   button.onclick = async () => {
     const input = $('#' + button.dataset.copy);
-
     try {
       await navigator.clipboard.writeText(input.value);
     } catch {
       input.select();
       document.execCommand('copy');
     }
-
     button.textContent = 'Скопировано';
   };
 });
 
+function begin(id) {
+  roomId = id;
+  answers = Array(questions.length).fill(null);
+  step = 0;
+  show('#quiz');
+  renderQuestion();
+}
+
 function renderQuestion() {
   const q = questions[step];
 
-  $('#who').textContent = 'ТВОИ ОТВЕТЫ';
   $('#qmeta').textContent = `ВОПРОС ${step + 1} ИЗ ${questions.length}`;
   $('#question').textContent = q.q;
   $('#bar').style.width = `${(step + 1) / questions.length * 100}%`;
@@ -84,19 +96,11 @@ function renderQuestion() {
     : 'Далее →';
 }
 
-function begin(id) {
-  roomId = id;
-  answers = Array(30).fill(null);
-  step = 0;
-  show('#quiz');
-  renderQuestion();
-}
-
 $('#next').onclick = () => {
   const chosen = document.querySelector('input[name="answer"]:checked');
 
   if (!chosen) {
-    alert('Выбери один вариант, пожалуйста.');
+    alert('Выбери один вариант.');
     return;
   }
 
@@ -133,7 +137,6 @@ $('#submitAnswers').onclick = async () => {
     });
 
     const d = await r.json();
-
     if (!r.ok) throw new Error(d.error || 'Не удалось отправить ответы');
 
     show('#waiting');
@@ -160,32 +163,28 @@ async function showResult(id, key) {
   const d = await r.json();
 
   if (!r.ok) {
-    alert(d.error || 'Не удалось открыть результат');
-    return;
-  }
-
-  if (!d.complete) {
-    show('#result');
-    $('#result').innerHTML = `
-      <div class="eyebrow">КОМНАТА ОЖИДАЕТ</div>
-      <h2>Пока ответил только один участник</h2>
-      <p>Когда второй человек закончит анкету, обнови эту страницу.</p>
-      <button onclick="location.reload()">Проверить снова</button>
-    `;
+    alert(d.error || 'Не удалось открыть результаты');
     return;
   }
 
   show('#result');
 
+  if (!d.complete) {
+    $('#result').innerHTML = `
+      <div class="eyebrow">КОМНАТА ОЖИДАЕТ</div>
+      <h2>Пока ответил только один участник</h2>
+      <p>Когда второй человек закончит тест, обнови эту страницу.</p>
+      <button onclick="location.reload()">Проверить снова</button>
+    `;
+    return;
+  }
+
   $('#names').textContent = d.names.join(' + ');
   $('#overall').textContent = d.overall + '%';
-
   $('#resultTitle').textContent =
-    d.overall >= 80
-      ? 'Вы во многом совпадаете'
-      : d.overall >= 50
-        ? 'Есть общие точки и различия'
-        : 'У вас много поводов узнать друг друга';
+    d.overall >= 80 ? 'Вы во многом совпадаете' :
+    d.overall >= 50 ? 'Есть общие точки и различия' :
+    'У вас много поводов узнать друг друга';
 
   $('#bars').innerHTML = d.details.map(x => `
     <div class="metric">
@@ -193,9 +192,7 @@ async function showResult(id, key) {
         <span>${escapeHtml(x.name)}</span>
         <b>${x.score}%</b>
       </div>
-      <div class="track">
-        <div style="width:${x.score}%"></div>
-      </div>
+      <div class="track"><div style="width:${x.score}%"></div></div>
     </div>
   `).join('');
 
@@ -222,6 +219,6 @@ async function showResult(id, key) {
       await showResult(params.get('owner'), params.get('key'));
     }
   } catch (e) {
-    alert('Не удалось загрузить сайт. Попробуй обновить страницу.');
+    alert(e.message);
   }
 })();
