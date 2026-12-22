@@ -1,56 +1,48 @@
-
-
-const $ = s => document.querySelector(s);
-
+const $ = selector => document.querySelector(selector);
 const sections = ['#home', '#created', '#quiz', '#nameStep', '#waiting', '#result'];
 
 function show(id) {
-  sections.forEach(s => {
-    const el = $(s);
-    if (el) el.classList.toggle('hidden', s !== id);
+  sections.forEach(selector => {
+    const element = $(selector);
+    if (element) element.classList.toggle('hidden', selector !== id);
   });
 }
 
 let questions = [];
 let roomId = '';
-let ownerKey = '';
 let answers = [];
 let step = 0;
-
 const params = new URLSearchParams(location.search);
 const roomParam = params.get('room');
 
-async function loadQuestions() {
-  const r = await fetch('/api/questions');
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.error || 'Не удалось загрузить вопросы');
-  questions = d.questions;
+async function loadQuestions(id) {
+  const url = id ? `/api/questions?room=${encodeURIComponent(id)}` : '/api/questions';
+  const response = await fetch(url);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Не удалось загрузить вопросы');
+  questions = data.questions;
 }
 
 $('#create').onclick = async () => {
   try {
-    await loadQuestions();
+    const count = Number(document.querySelector('input[name="mode"]:checked').value);
+    const response = await fetch('/api/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ count })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Не удалось создать комнату');
 
-    const r = await fetch('/api/rooms', { method: 'POST' });
-    const d = await r.json();
-
-    if (!r.ok) throw new Error(d.error || 'Не удалось создать комнату');
-
-    roomId = d.id;
-    ownerKey = d.owner;
-
+    roomId = data.id;
+    await loadQuestions(roomId);
     $('#invite').value = `${location.origin}/?room=${roomId}`;
-    $('#owner').value = `${location.origin}/?owner=${roomId}&key=${ownerKey}`;
-
+    $('#owner').value = `${location.origin}/?owner=${roomId}&key=${data.owner}`;
     $('#startMyTest').onclick = () => begin(roomId);
-
-    $('#openOwner').onclick = () => {
-      location.href = $('#owner').value;
-    };
-
+    $('#openOwner').onclick = () => { location.href = $('#owner').value; };
     show('#created');
-  } catch (e) {
-    alert(e.message);
+  } catch (error) {
+    alert(error.message);
   }
 };
 
@@ -76,38 +68,30 @@ function begin(id) {
 }
 
 function renderQuestion() {
-  const q = questions[step];
-
-  $('#qmeta').textContent = `ВОПРОС ${step + 1} ИЗ ${questions.length}`;
-  $('#question').textContent = q.q;
+  const question = questions[step];
+  $('#counter').textContent = `${step + 1} / ${questions.length}`;
+  $('#qmeta').textContent = question.category.toUpperCase();
+  $('#question').textContent = question.q;
   $('#bar').style.width = `${(step + 1) / questions.length * 100}%`;
-
-  $('#options').innerHTML = q.opts.map((option, i) => `
+  $('#options').innerHTML = question.opts.map((option, index) => `
     <label class="option">
-      <input type="radio" name="answer" value="${i}"
-        ${answers[step] === i ? 'checked' : ''}>
-      <span>${option}</span>
+      <input type="radio" name="answer" value="${index}" ${answers[step] === index ? 'checked' : ''}>
+      <span>${escapeHtml(option)}</span>
     </label>
   `).join('');
-
   $('#prev').style.visibility = step === 0 ? 'hidden' : 'visible';
-  $('#next').textContent = step === questions.length - 1
-    ? 'Продолжить →'
-    : 'Далее →';
+  $('#next').textContent = step === questions.length - 1 ? 'Завершить →' : 'Далее →';
 }
 
 $('#next').onclick = () => {
-  const chosen = document.querySelector('input[name="answer"]:checked');
-
-  if (!chosen) {
-    alert('Выбери один вариант.');
+  const selected = document.querySelector('input[name="answer"]:checked');
+  if (!selected) {
+    alert('Выбери один вариант ответа.');
     return;
   }
-
-  answers[step] = Number(chosen.value);
-
+  answers[step] = Number(selected.value);
   if (step < questions.length - 1) {
-    step++;
+    step += 1;
     renderQuestion();
   } else {
     show('#nameStep');
@@ -116,109 +100,102 @@ $('#next').onclick = () => {
 
 $('#prev').onclick = () => {
   if (step > 0) {
-    step--;
+    step -= 1;
     renderQuestion();
   }
 };
 
 $('#submitAnswers').onclick = async () => {
   const name = $('#participantName').value.trim();
-
   if (!name) {
     alert('Введи имя или псевдоним.');
     return;
   }
-
+  const button = $('#submitAnswers');
+  button.disabled = true;
   try {
-    const r = await fetch(`/api/rooms/${roomId}/answer`, {
+    const response = await fetch(`/api/rooms/${roomId}/answer`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, answers })
     });
-
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'Не удалось отправить ответы');
-
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Не удалось отправить ответы');
     show('#waiting');
-  } catch (e) {
-    alert(e.message);
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    button.disabled = false;
   }
 };
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, c => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  }[c]));
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[char]));
 }
 
 async function showResult(id, key) {
-  const r = await fetch(
-    `/api/rooms/${id}/result?owner=${encodeURIComponent(key)}`
-  );
-
-  const d = await r.json();
-
-  if (!r.ok) {
-    alert(d.error || 'Не удалось открыть результаты');
-    return;
-  }
-
+  const response = await fetch(`/api/rooms/${encodeURIComponent(id)}/result?owner=${encodeURIComponent(key)}`);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Не удалось открыть результаты');
   show('#result');
 
-  if (!d.complete) {
+  if (!data.complete) {
     $('#result').innerHTML = `
       <div class="eyebrow">КОМНАТА ОЖИДАЕТ</div>
+      <div class="bigicon">♡</div>
       <h2>Пока ответил только один участник</h2>
-      <p>Когда второй человек закончит тест, обнови эту страницу.</p>
-      <button onclick="location.reload()">Проверить снова</button>
+      <p>Когда второй участник закончит, открой эту ссылку ещё раз, чтобы посмотреть сравнение.</p>
     `;
     return;
   }
 
-  $('#names').textContent = d.names.join(' + ');
-  $('#overall').textContent = d.overall + '%';
-  $('#resultTitle').textContent =
-    d.overall >= 80 ? 'Вы во многом совпадаете' :
-    d.overall >= 50 ? 'Есть общие точки и различия' :
-    'У вас много поводов узнать друг друга';
+  $('#names').textContent = data.names.join(' + ');
+  $('#overall').textContent = data.overall + '%';
+  $('#sharedCount').textContent = data.sharedCount;
+  $('#differentCount').textContent = data.differentCount;
+  $('#resultTitle').textContent = data.overall >= 80
+    ? 'У вас много общего!'
+    : data.overall >= 50
+      ? 'Вы совпадаете в важном'
+      : 'У вас есть что открыть друг в друге';
 
-  $('#bars').innerHTML = d.details.map(x => `
+  $('#bars').innerHTML = data.details.map(item => `
     <div class="metric">
-      <div class="metrichead">
-        <span>${escapeHtml(x.name)}</span>
-        <b>${x.score}%</b>
-      </div>
-      <div class="track"><div style="width:${x.score}%"></div></div>
+      <div class="metrichead"><span>${escapeHtml(item.name)}</span><b>${item.score}%</b></div>
+      <div class="track"><div style="width:${item.score}%"></div></div>
     </div>
   `).join('');
 
-  $('#compare').innerHTML = d.matches.map(x => `
-    <div class="compareitem">
-      <strong>
-        ${escapeHtml(x.question)}
-        <span class="${x.same ? 'match' : 'diff'}">
-          ${x.same ? 'Совпало' : 'Различается'}
-        </span>
-      </strong>
-      <p>${escapeHtml(d.names[0])}: ${escapeHtml(x.first)}</p>
-      <p>${escapeHtml(d.names[1])}: ${escapeHtml(x.second)}</p>
-    </div>
+  const ranked = [...data.details].sort((a, b) => b.score - a.score);
+  $('#bestCategory').textContent = ranked.length
+    ? `${ranked[0].name} — ${ranked[0].score}% совпадений. Здесь у вас особенно много общего.`
+    : 'Сравните ответы и найдите то, что вас объединяет.';
+  const lowest = [...ranked].sort((a, b) => a.score - b.score)[0];
+  $('#talkCategory').textContent = lowest
+    ? `${lowest.name} — ${lowest.score}% совпадений. Это хорошая тема, чтобы спокойно обсудить ваши взгляды.`
+    : 'Различия помогают лучше узнать друг друга.';
+
+  $('#compare').innerHTML = data.matches.map(item => `
+    <article class="compareitem">
+      <div class="compare-question"><span>${escapeHtml(item.category)}</span><b class="${item.same ? 'match' : 'diff'}">${item.same ? 'Совпало' : 'По-разному'}</b></div>
+      <strong>${escapeHtml(item.question)}</strong>
+      <p><span>${escapeHtml(data.names[0])}</span>${escapeHtml(item.first)}</p>
+      <p><span>${escapeHtml(data.names[1])}</span>${escapeHtml(item.second)}</p>
+    </article>
   `).join('');
 }
 
 (async () => {
   try {
     if (roomParam) {
-      await loadQuestions();
+      await loadQuestions(roomParam);
       begin(roomParam);
     } else if (params.has('owner') && params.has('key')) {
       await showResult(params.get('owner'), params.get('key'));
     }
-  } catch (e) {
-    alert(e.message);
+  } catch (error) {
+    alert(error.message);
   }
 })();
