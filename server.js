@@ -2,12 +2,21 @@ const express = require('express');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const appDir = path.join(__dirname, 'public');
 const questions = JSON.parse(fs.readFileSync(path.join(appDir, 'questions.json'), 'utf8'));
-const rooms = new Map();
+
+if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) {
+  throw new Error('Set SUPABASE_URL and SUPABASE_ANON_KEY environment variables.');
+}
+
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_ANON_KEY
+);
 
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(appDir));
@@ -18,66 +27,118 @@ const validAnswers = (answers, length) =>
   answers.length === length &&
   answers.every(value => Number.isInteger(value) && value >= 0 && value < 4);
 
-app.get('/api/questions', (req, res) => {
-  const room = req.query.room ? rooms.get(req.query.room) : null;
-  if (req.query.room && !room) {
+const sendDatabaseError = (res, error) => {
+  const message = error?.message || '';
+  if (message.includes('ROOM_NOT_FOUND')) {
     return res.status(404).json({ error: 'Комната не найдена или уже недоступна.' });
   }
-  const selected = room
-    ? room.questionIds.map(id => questions.find(question => question.id === id))
-    : questions;
-  res.json({ questions: selected });
+  if (message.includes('ROOM_FULL')) {
+    return res.status(409).json({ error: 'В этой комнате уже два участника.' });
+  }
+  if (message.includes('INVALID_NAME')) {
+    return res.status(400).json({ error: 'Проверь имя участника.' });
+  }
+  if (message.includes('INVALID_ANSWERS')) {
+    return res.status(400).json({ error: 'Количество или формат ответов не совпадает с тестом.' });
+  }
+  console.error('Supabase error:', message);
+  return res.status(500).json({ error: 'Не удалось сохранить данные. Попробуй ещё раз.' });
+};
+
+app.get('/api/questions', async (req, res) => {
+  if (!req.query.room) {
+    return res.json({ questions });
+  }
+
+  const { data: questionIds, error } = await supabase.rpc(
+    'get_quiz_room_questions',
+    { p_room_id: req.query.room }
+  );
+
+  if (error) return sendDatabaseError(res, error);
+  if (!questionIds) {
+    return res.status(404).json({ error: 'Комната не найдена или уже недоступна.' });
+  }
+
+  const selected = questionIds
+    .map(id => questions.find(question => question.id === id))
+    .filter(Boolean);
+
+  if (selected.length !== questionIds.length) {
+    return res.status(500).json({ error: 'Не удалось загрузить вопросы этой комнаты.' });
+  }
+
+  return res.json({ questions: selected });
 });
 
-app.post('/api/rooms', (req, res) => {
+app.post('/api/rooms', async (req, res) => {
   const requestedCount = Number(req.body?.count || 50);
   if (![20, 50].includes(requestedCount)) {
     return res.status(400).json({ error: 'Выбери полный тест или короткий режим.' });
   }
 
-  let id;
-  do { id = makeId(); } while (rooms.has(id));
+  const id = makeId();
   const owner = crypto.randomBytes(24).toString('hex');
   const shuffled = [...questions].sort(() => Math.random() - 0.5);
   const questionIds = (requestedCount === 50 ? questions : shuffled.slice(0, 20))
     .map(question => question.id);
 
-  rooms.set(id, { owner, questionIds, participants: [] });
-  res.json({ id, owner, count: questionIds.length });
+  const { error } = await supabase.rpc('create_quiz_room', {
+    p_id: id,
+    p_owner_token: owner,
+    p_question_ids: questionIds
+  });
+
+  if (error) return sendDatabaseError(res, error);
+  return res.json({ id, owner, count: questionIds.length });
 });
 
-app.post('/api/rooms/:id/answer', (req, res) => {
-  const room = rooms.get(req.params.id);
-  if (!room) {
-    return res.status(404).json({ error: 'Комната не найдена или уже недоступна.' });
-  }
-
+app.post('/api/rooms/:id/answer', async (req, res) => {
   const { name, answers } = req.body || {};
+
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 40) {
     return res.status(400).json({ error: 'Проверь имя участника.' });
   }
-  if (!validAnswers(answers, room.questionIds.length)) {
+  if (!Array.isArray(answers) || !answers.every(
+    value => Number.isInteger(value) && value >= 0 && value < 4
+  )) {
     return res.status(400).json({ error: 'Количество или формат ответов не совпадает с тестом.' });
   }
-  if (room.participants.length >= 2) {
-    return res.status(409).json({ error: 'В этой комнате уже два участника.' });
-  }
 
-  room.participants.push({ name: name.trim(), answers });
-  res.json({ success: true });
+  const { error } = await supabase.rpc('submit_quiz_answer', {
+    p_room_id: req.params.id,
+    p_name: name.trim(),
+    p_answers: answers
+  });
+
+  if (error) return sendDatabaseError(res, error);
+  return res.json({ success: true });
 });
 
-app.get('/api/rooms/:id/result', (req, res) => {
-  const room = rooms.get(req.params.id);
-  if (!room || req.query.owner !== room.owner) {
+app.get('/api/rooms/:id/result', async (req, res) => {
+  const { data: room, error } = await supabase.rpc('get_quiz_room_state', {
+    p_room_id: req.params.id,
+    p_owner_token: req.query.owner || ''
+  });
+
+  if (error) return sendDatabaseError(res, error);
+  if (!room) {
     return res.status(404).json({ error: 'Комната не найдена.' });
   }
-  if (room.participants.length < 2) {
+
+  const participants = room.participants || [];
+  if (participants.length < 2) {
     return res.json({ complete: false });
   }
 
-  const [first, second] = room.participants;
-  const roomQuestions = room.questionIds.map(id => questions.find(question => question.id === id));
+  const [first, second] = participants;
+  const roomQuestions = room.question_ids
+    .map(id => questions.find(question => question.id === id));
+
+  if (roomQuestions.some(question => !question)) {
+    return res.status(500).json({ error: 'Не удалось загрузить вопросы этой комнаты.' });
+  }
+
   const matches = roomQuestions.map((question, index) => ({
     question: question.q,
     category: question.category,
@@ -96,7 +157,7 @@ app.get('/api/rooms/:id/result', (req, res) => {
     };
   });
 
-  res.json({
+  return res.json({
     complete: true,
     names: [first.name, second.name],
     overall,
