@@ -1,131 +1,106 @@
-
 <!doctype html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fff8f6">
-  <title>На одной волне</title>
+  <meta name="theme-color" content="#e9fbf8">
+  <meta name="description" content="Тест для двоих: узнайте, насколько совпадают ваши взгляды, привычки и мечты.">
+  <title>На одной волне — тест для двоих</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <main class="wrap">
-    <header>
-      <div class="logo">✦</div>
-      <div class="brand">НА ОДНОЙ ВОЛНЕ</div>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="На одной волне — главная">
+        <span class="brand-mark">≈</span>
+        <span>НА ОДНОЙ ВОЛНЕ</span>
+      </a>
+      <span class="top-note">пространство для двоих</span>
     </header>
 
     <section id="home" class="panel hero">
-      <div class="eyebrow">ТЕСТ ДЛЯ ДВОИХ</div>
+      <div class="eyebrow"><span class="eyebrow-dot"></span> ТЕСТ ДЛЯ ДВОИХ</div>
       <h1>Насколько вы<br><em>на одной волне?</em></h1>
-      <p>
-        30 вопросов о привычках, общении и любимых занятиях.
-        Каждый отвечает отдельно, а затем сравниваются ваши ответы.
-      </p>
-      <div class="chips">
-        <span>30 вопросов</span>
-        <span>6 категорий</span>
-        <span>≈ 5 минут</span>
+      <p class="lead">50 жизненных вопросов о доверии, общении, привычках и мечтах. Отвечайте независимо друг от друга — и узнайте, в чём вы похожи, а что можно обсудить.</p>
+      <div class="feature-row">
+        <div class="feature"><strong>50</strong><span>вопросов</span></div>
+        <div class="feature"><strong>8</strong><span>категорий</span></div>
+        <div class="feature"><strong>2</strong><span>участника</span></div>
       </div>
-      <button id="create">
-        Создать общую комнату <span>→</span>
-      </button>
-      <small>
-        Развлекательное сравнение ответов, а не научная оценка отношений.
-      </small>
+      <div class="mode-box">
+        <div class="mode-heading">Выберите формат</div>
+        <label class="mode-option">
+          <input type="radio" name="mode" value="50" checked>
+          <span class="mode-copy"><b>Полный тест</b><small>Все 50 вопросов · около 8–10 минут</small></span>
+          <span class="mode-check"></span>
+        </label>
+        <label class="mode-option">
+          <input type="radio" name="mode" value="20">
+          <span class="mode-copy"><b>Быстрый тест</b><small>20 случайных вопросов · около 3–4 минут</small></span>
+          <span class="mode-check"></span>
+        </label>
+      </div>
+      <button id="create" class="primary-btn">Создать комнату <span>→</span></button>
+      <p class="disclaimer">Это развлекательное сравнение ответов, а не научная оценка совместимости. Различия — не минус, а повод лучше узнать друг друга.</p>
     </section>
 
     <section id="created" class="panel hidden">
       <div class="eyebrow">КОМНАТА СОЗДАНА</div>
-      <h2>Отправь приглашение</h2>
-      <p>
-        Отправь ссылку второму участнику. Ты тоже можешь пройти тест,
-        чтобы сравнить ваши ответы.
-      </p>
-
-      <label>Ссылка для второго участника</label>
-      <div class="copyrow">
-        <input id="invite" readonly>
-        <button class="smallbtn" data-copy="invite">Копировать</button>
-      </div>
-
-      <label>Твоя личная ссылка с результатами</label>
-      <div class="copyrow">
-        <input id="owner" readonly>
-        <button class="smallbtn" data-copy="owner">Копировать</button>
-      </div>
-
-      <p class="note">
-        Личную ссылку с результатами не пересылай другим людям.
-      </p>
-
-      <button id="startMyTest">
-        Пройти тест самому →
-      </button>
-
-      <button id="openOwner" class="secondary">
-        Открыть результаты комнаты
-      </button>
+      <h2>Пригласи второго участника</h2>
+      <p>Отправь приглашение и пройди тот же набор вопросов. Результаты появятся, когда оба участника отправят ответы.</p>
+      <label class="field-label" for="invite">Ссылка-приглашение</label>
+      <div class="copyrow"><input id="invite" readonly><button class="copy-btn" data-copy="invite">Копировать</button></div>
+      <label class="field-label" for="owner">Твоя личная ссылка с результатами</label>
+      <div class="copyrow"><input id="owner" readonly><button class="copy-btn" data-copy="owner">Копировать</button></div>
+      <p class="note">Личную ссылку с результатами не пересылай: она даёт доступ к ответам обоих участников.</p>
+      <button id="startMyTest" class="primary-btn">Пройти тест самому →</button>
+      <button id="openOwner" class="secondary-btn">Открыть результаты комнаты</button>
     </section>
 
     <section id="quiz" class="panel hidden">
-      <div class="eyebrow">ТВОИ ОТВЕТЫ</div>
+      <div class="quiz-top"><div class="eyebrow">ТВОИ ОТВЕТЫ</div><span id="counter" class="counter">1 / 50</span></div>
       <div class="progress"><div id="bar"></div></div>
-      <div class="qmeta" id="qmeta"></div>
-      <h2 id="question"></h2>
+      <div id="qmeta" class="qmeta"></div>
+      <h2 id="question" class="question"></h2>
       <div id="options" class="options"></div>
-      <div class="nav">
-        <button id="prev" class="secondary">Назад</button>
-        <button id="next">Далее →</button>
-      </div>
-      <p class="note">
-        Выбирай ответы, которые действительно тебе подходят.
-      </p>
+      <div class="nav"><button id="prev" class="secondary-btn">← Назад</button><button id="next" class="primary-btn">Далее →</button></div>
+      <p class="note">Выбирай ответ, который действительно тебе ближе. Здесь нет правильных или неправильных вариантов.</p>
     </section>
 
     <section id="nameStep" class="panel hidden">
       <div class="eyebrow">ПОСЛЕДНИЙ ШАГ</div>
       <h2>Как тебя подписать?</h2>
-      <input
-        id="participantName"
-        maxlength="40"
-        placeholder="Имя или псевдоним"
-      >
-      <p class="note">
-        Второй участник и создатель комнаты увидят ответы
-        в итоговом сравнении.
-      </p>
-      <button id="submitAnswers">Отправить ответы</button>
+      <input id="participantName" class="name-input" maxlength="40" placeholder="Имя или псевдоним">
+      <p class="note">Имя и выбранные ответы будут видны участникам этой комнаты в итоговом сравнении.</p>
+      <button id="submitAnswers" class="primary-btn">Отправить ответы →</button>
     </section>
 
-    <section id="waiting" class="panel hidden">
+    <section id="waiting" class="panel hidden centered">
       <div class="bigicon">♡</div>
-      <h2>Ответы отправлены!</h2>
-      <p>
-        Теперь дождись второго участника.
-        Когда оба закончат тест, создатель комнаты сможет увидеть результат.
-      </p>
+      <div class="eyebrow">ОТВЕТЫ СОХРАНЕНЫ</div>
+      <h2>Твоя часть готова!</h2>
+      <p>Теперь дождись второго участника. Когда оба закончат тест, создатель комнаты сможет открыть общие результаты по своей личной ссылке.</p>
     </section>
 
     <section id="result" class="panel hidden">
       <div class="eyebrow">ВАШИ РЕЗУЛЬТАТЫ</div>
-      <h1 id="resultTitle">Вы на одной волне?</h1>
-      <div class="score" id="overall">—%</div>
+      <h1 id="resultTitle" class="result-title">Вы на одной волне?</h1>
+      <div class="score-wrap"><div class="score" id="overall">—%</div><span>совпадение ответов</span></div>
       <p class="sub" id="names"></p>
+      <div class="result-stats"><div><b id="sharedCount">0</b><span>совпадений</span></div><div><b id="differentCount">0</b><span>различий</span></div></div>
+      <h2 class="section-title">Совпадения по категориям</h2>
       <div id="bars"></div>
-      <h2>Сравнение ответов</h2>
+      <div class="insight-grid"><div class="insight-card"><span>✦</span><b>В чём вы особенно похожи</b><p id="bestCategory"></p></div><div class="insight-card warm"><span>♡</span><b>О чём интересно поговорить</b><p id="talkCategory"></p></div></div>
+      <h2 class="section-title">Ответы каждого</h2>
       <div id="compare"></div>
-      <p class="note">
-        Процент показывает совпадение выбранных вариантов,
-        а не измеряет качество отношений или дружбы.
-      </p>
+      <p class="note">Процент показывает только совпадение выбранных вариантов. Он не определяет, подходят ли люди друг другу: разные взгляды тоже могут прекрасно дополнять друг друга.</p>
     </section>
 
-    <footer>
-      Создано для интересного разговора <span>♡</span>
-    </footer>
+    <footer>Создано для интересных разговоров <span>♡</span></footer>
   </main>
-
   <script src="/app.js"></script>
 </body>
 </html>
